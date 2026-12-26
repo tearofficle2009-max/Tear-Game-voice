@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Tear® VoxMod</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #070914;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: #070914;
+      z-index: 99;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    #splash.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .logo {
+      font-size: 2.3rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 18px;
+      letter-spacing: 1px;
+    }
+    .logo span { color: #ff4ecd; font-size: 1rem; vertical-align: super; }
+    .bar-wrap { width: 220px; max-width: 80vw; }
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .fill {
+      width: 1%;
+      height: 100%;
+      background: #ffffff;
+      transition: width 0.05s linear;
+    }
+    .card {
+      max-width: 380px;
+      width: 100%;
+      background: #10152b;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+    }
+    .card h2 { font-size: 1.15rem; margin-bottom: 8px; }
+    .card p { font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <div class="logo">Tear<span>®</span></div>
+    <div class="bar-wrap">
+      <div class="bar-top">
+        <span>Loading</span>
+        <span id="pct">1%</span>
+      </div>
+      <div class="track">
+        <div id="fill" class="fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Tear® VoxMod Ready</h2>
+    <p>မျဉ်းကြောင်းကို နှိပ်ပြီး 10s အသံဖမ်း/ပြန်ဖွင့် အကွက်ကို ဖွင့်သုံးနိုင်ပါပြီ။ Speaker မှ ထွက်လာရန် နားကြပ်ဖြုတ်ထားပါ။</p>
+  </div>
+
+  <script>
+    const splash = document.getElementById("splash");
+    const pct = document.getElementById("pct");
+    const fill = document.getElementById("fill");
+
+    function closeSplash() {
+      pct.textContent = "100%";
+      fill.style.width = "100%";
+      splash.classList.add("done");
+    }
+
+    let p = 1;
+    const iv = setInterval(() => {
+      p += 12;
+      if (p >= 100) {
+        clearInterval(iv);
+        closeSplash();
+      } else {
+        pct.textContent = p + "%";
+        fill.style.width = p + "%";
+      }
+    }, 50);
+
+    setTimeout(closeSplash, 900);
+  </script>
+</body>
+</html>
