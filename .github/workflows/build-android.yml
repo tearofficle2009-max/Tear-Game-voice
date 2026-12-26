@@ -1,0 +1,50 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install dependencies and setup Android
+        run: |
+          npm install
+          npx cap add android || true
+          npx cap sync android
+
+      - name: Apply Custom AndroidManifest and MainActivity
+        run: |
+          mkdir -p android/app/src/main/java/com/example/voxmod
+          cp custom-android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp custom-android/MainActivity.java android/app/src/main/java/com/example/voxmod/MainActivity.java
+          cp custom-android/OverlayService.java android/app/src/main/java/com/example/voxmod/OverlayService.java
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tear-voxmod-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
