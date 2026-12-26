@@ -1,0 +1,11 @@
+{
+  "appId": "com.example.voxmod",
+  "appName": "VoxMod Pro",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
