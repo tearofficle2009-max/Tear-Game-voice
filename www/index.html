@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Tear® VoxMod — Voice Changer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1b1738 0%, #090b16 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    /* Intro Splash + 1 to 100 Loading Line + Tear® Sequential Reveal */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #1e1538 0%, #070913 100%);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splashScreen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .logo-stage {
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+      margin-bottom: 24px;
+      min-height: 54px;
+    }
+    .logo-char {
+      font-size: 2.5rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #f472b6, #c084fc, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      opacity: 0;
+      transform: translateY(14px) scale(0.85);
+      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .logo-char.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .logo-reg {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #f472b6;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.7);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      margin-left: 2px;
+    }
+    .logo-reg.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .loading-wrap {
+      width: 240px;
+      max-width: 80vw;
+    }
+    .loading-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-bottom: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .loading-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+    .loading-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ec4899, #a855f7, #38bdf8);
+      box-shadow: 0 0 12px rgba(236, 72, 153, 0.8);
+      transition: width 0.04s linear;
+    }
+
+    /* Main App Top Controls (App Line Toggle + Other-App Line Toggle) */
+    .main-shell {
+      position: relative;
+      z-index: 10;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 18px 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .top-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(244, 114, 182, 0.35);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.16);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand-name {
+      font-size: 1.2rem;
+      font-weight: 800;
+      background: linear-gradient(90deg, #f472b6, #a855f7, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sound-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f472b6;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .line-toggles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .toggle-pill {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+    .toggle-pill.on {
+      border-color: #f472b6;
+      background: rgba(244, 114, 182, 0.14);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .toggle-pill.on .dot {
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    .info-note {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      background: rgba(30, 41, 59, 0.75);
+      border-radius: 10px;
+      padding: 9px 10px;
+      line-height: 1.45;
+    }
+
+    /* 1) App ထဲမှာ ပေါ်နေမယ့် မျဉ်းကြောင်းလေး (App Edge Line) */
+    .edge-line {
+      position: fixed;
+      right: 0;
+      top: 44%;
+      width: 10px;
+      height: 82px;
+      border-radius: 999px 0 0 999px;
+      background: linear-gradient(180deg, #f472b6, #a855f7, #38bdf8);
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.8);
+      z-index: 50;
+      cursor: pointer;
+      touch-action: none;
+      transition: width 0.15s ease, opacity 0.2s ease;
+    }
+    .edge-line.hidden-line { display: none; }
+    .edge-line.recording {
+      width: 14px;
+      background: linear-gradient(180deg, #ef4444, #f97316);
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.95);
+    }
+    .edge-line.playing {
+      width: 14px;
+      background: linear-gradient(180deg, #10b981, #06b6d4);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.95);
+    }
+
+    /* 2) အခြား App (ဂိမ်း) အတွက် မျဉ်းကြောင်းလေး (Other App / Overlay Line Indicator) */
+    .other-app-line {
+      position: fixed;
+      left: 0;
+      top: 56%;
+      width: 8px;
+      height: 68px;
+      border-radius: 0 999px 999px 0;
+      background: linear-gradient(180deg, #38bdf8, #818cf8);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+      z-index: 45;
+      pointer-events: none;
+    }
+    .other-app-line.hidden-line { display: none; }
+
+    /* Compact Mini Panel */
+    .mini-panel {
+      position: fixed;
+      right: 16px;
+      top: 18%;
+      width: 282px;
+      max-width: calc(100vw - 24px);
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(244, 114, 182, 0.5);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 60;
+      display: none;
+    }
+    .mini-panel.open { display: block; animation: popIn 0.16s ease-out; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .mini-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .mini-title { font-size: 0.84rem; font-weight: 700; color: #f472b6; }
+    .mini-close {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .mini-status {
+      background: #090d1a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .status-msg { font-size: 0.74rem; color: #38bdf8; font-weight: 600; }
+    .timer-num {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .rec-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      margin-bottom: 8px;
+    }
+    .rec-btn.recording { background: linear-gradient(135deg, #ef4444, #f97316); }
+    .rec-btn.playing { background: linear-gradient(135deg, #10b981, #06b6d4); }
+
+    .mini-presets {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .p-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 4px;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.2;
+    }
+    .p-btn .en { display: block; font-size: 0.72rem; font-weight: 700; }
+    .p-btn .my { display: block; font-size: 0.64rem; color: #94a3b8; }
+    .p-btn.active {
+      border-color: #f472b6;
+      background: rgba(244, 114, 182, 0.2);
+    }
+    .p-btn.active .my { color: #fce7f3; }
+
+    .mini-note {
+      font-size: 0.62rem;
+      color: #fbbf24;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- Splash Screen: 1 to 100 Loading Line + Tear® Sequential Reveal + Pleasant Chime -->
+  <div id="splashScreen">
+    <div class="logo-stage" aria-label="Tear®">
+      <span class="logo-char" id="c0">T</span>
+      <span class="logo-char" id="c1">e</span>
+      <span class="logo-char" id="c2">a</span>
+      <span class="logo-char" id="c3">r</span>
+      <span class="logo-reg" id="c4">®</span>
+    </div>
+    <div class="loading-wrap">
+      <div class="loading-meta">
+        <span>Loading Tear® VoxMod</span>
+        <span id="loadPercent">1%</span>
+      </div>
+      <div class="loading-track">
+        <div id="loadBar" class="loading-bar" style="width: 1%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Control Shell -->
+  <div class="main-shell">
+    <div class="top-card">
+      <div class="brand-row">
+        <div class="brand-name">Tear® VoxMod</div>
+        <button id="replayChimeBtn" class="sound-btn">♪ သာယာတဲ့အသံ</button>
+      </div>
+
+      <div class="line-toggles">
+        <div id="toggleAppLine" class="toggle-pill on">
+          <span>App မျဉ်း (On/Off)</span>
+          <span class="dot"></span>
+        </div>
+        <div id="toggleOtherLine" class="toggle-pill on">
+          <span>အခြား App မျဉ်း</span>
+          <span class="dot"></span>
+        </div>
+      </div>
+
+      <div class="info-note">
+        • <b>မိန်းကလေး ချွဲနွဲ့သံ (Sweet Girl):</b> Pitch၊ Soft Compression၊ Warmth နဲ့ Light Echo လေး ပေါင်းညှိထားပါတယ်။<br/>
+        • <b>10s Flow:</b> 10s ဖမ်း → Speaker မှ အလိုအလျောက် ပြန်ဖွင့် → ဖျက်ပစ်ပါမည်။ (နားကြပ်ဖြုတ်ထားပါ)
+      </div>
+    </div>
+  </div>
+
+  <!-- App ထဲမှာ ပေါ်နေမယ့် မျဉ်းကြောင်းလေး -->
+  <div id="appEdgeLine" class="edge-line" title="နှိပ်ပြီး Mini Panel ဖွင့်ရန် / ဆွဲရွှေ့ရန်"></div>
+
+  <!-- အခြား App (ဂိမ်း) ဘက်အတွက် မျဉ်းကြောင်းလေး -->
+  <div id="otherEdgeLine" class="other-app-line" title="Other App Line"></div>
+
+  <!-- Compact Mini Panel -->
+  <div id="miniPanel" class="mini-panel">
+    <div class="mini-top">
+      <div class="mini-title">Tear® Mini Voice</div>
+      <button id="closeMiniBtn" class="mini-close">—</button>
+    </div>
+
+    <div class="mini-status">
+      <div id="statusMsg" class="status-msg">အသင့်ဖြစ်ပါပြီ (Ready)</div>
+      <div id="timerNum" class="timer-num">10.0s</div>
+    </div>
+
+    <button id="recBtn" class="rec-btn">🎤 10s စဖမ်းမည်</button>
+
+    <div id="presetGrid" class="mini-presets"></div>
+
+    <div class="mini-note">Speaker မှ ထွက်လာမှ Game 🎤 က ကြားရမည်</div>
+  </div>
+
+  <script>
+    const PRESETS = [
+      { id: "normal",  en: "Original",    my: "မူလအသံ",          rate: 1.00, filterType: "peaking",   freq: 1000, gain: 0,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "sweet",   en: "Sweet Girl",  my: "မိန်းကလေး ချွဲနွဲ့သံ",rate: 1.28, filterType: "peaking",   freq: 2350, gain: 6.5, vol: 0.98, echo: 0.14, comp: true  },
+      { id: "child",   en: "Child",       my: "ကလေးအသံ",         rate: 1.42, filterType: "highshelf", freq: 1800, gain: 5,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "girl",    en: "Girl",        my: "မိန်းကလေးအသံ",    rate: 1.22, filterType: "highshelf", freq: 1650, gain: 4,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "woman",   en: "Woman",       my: "မိန်းမအသံ",        rate: 1.12, filterType: "peaking",   freq: 1400, gain: 3,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "man",     en: "Man",         my: "ယောက်ျားအသံ",      rate: 0.86, filterType: "lowshelf",  freq: 280,  gain: 5,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "elder",   en: "Elder",       my: "လူကြီးအသံ",        rate: 0.78, filterType: "lowshelf",  freq: 220,  gain: 6,   vol: 1.0,  echo: 0.0,  comp: false },
+      { id: "serious", en: "Serious",     my: "တည်တည်တံ့တံ့",     rate: 0.92, filterType: "lowshelf",  freq: 300,  gain: 4,   vol: 1.0,  echo: 0.0,  comp: true  }
+    ];
+
+    let selectedPreset = PRESETS[1]; // Default: မိန်းကလေး ချွဲနွဲ့သံ
+    let audioCtx = null;
+    let micStream = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let timerInterval = null;
+    let isRecording = false;
+    let isPlaying = false;
+    let timeLeft = 10.0;
+
+    const splashScreen = document.getElementById("splashScreen");
+    const loadPercent = document.getElementById("loadPercent");
+    const loadBar = document.getElementById("loadBar");
+    const replayChimeBtn = document.getElementById("replayChimeBtn");
+    const toggleAppLine = document.getElementById("toggleAppLine");
+    const toggleOtherLine = document.getElementById("toggleOtherLine");
+    const appEdgeLine = document.getElementById("appEdgeLine");
+    const otherEdgeLine = document.getElementById("otherEdgeLine");
+    const miniPanel = document.getElementById("miniPanel");
+    const closeMiniBtn = document.getElementById("closeMiniBtn");
+    const statusMsg = document.getElementById("statusMsg");
+    const timerNum = document.getElementById("timerNum");
+    const recBtn = document.getElementById("recBtn");
+    const presetGrid = document.getElementById("presetGrid");
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    /* သာယာတဲ့ Chime / Bell Pad အသံ */
+    function playPleasantChime() {
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.14 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.85);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.9);
+        });
+      } catch (e) {
+        // Autoplay policy might block until first gesture; replayChimeBtn handles manual replay
+      }
+    }
+
+    /* 1 to 100 Loading Line + Tear® တစ်ခုချင်းဆက်ပေါ်လာခြင်း */
+    function runIntroSequence() {
+      const chars = ["c0", "c1", "c2", "c3", "c4"].map((id) => document.getElementById(id));
+      chars.forEach((el, i) => {
+        setTimeout(() => {
+          el.classList.add("show");
+          if (i === chars.length - 1) {
+            playPleasantChime();
+          }
+        }, 220 + i * 210);
+      });
+
+      let pct = 1;
+      const loadTimer = setInterval(() => {
+        pct += 1;
+        loadPercent.textContent = pct + "%";
+        loadBar.style.width = pct + "%";
+        if (pct >= 100) {
+          clearInterval(loadTimer);
+          setTimeout(() => {
+            splashScreen.classList.add("hidden");
+          }, 420);
+        }
+      }, 22);
+    }
+
+    replayChimeBtn.addEventListener("click", () => {
+      getAudioCtx().resume().then(playPleasantChime);
+    });
+
+    /* App မျဉ်း On/Off & အခြား App မျဉ်း On/Off */
+    toggleAppLine.addEventListener("click", () => {
+      const isOn = toggleAppLine.classList.toggle("on");
+      appEdgeLine.classList.toggle("hidden-line", !isOn);
+      if (!isOn) miniPanel.classList.remove("open");
+    });
+
+    toggleOtherLine.addEventListener("click", () => {
+      const isOn = toggleOtherLine.classList.toggle("on");
+      otherEdgeLine.classList.toggle("hidden-line", !isOn);
+    });
+
+    /* App မျဉ်းကို နှိပ်ရင် Mini Panel ပွင့်မယ် / ဆွဲရွှေ့ရင် ရွှေ့လို့ရမယ် */
+    let dragging = false;
+    let moved = false;
+    let startY = 0;
+    let startTop = 0;
+
+    appEdgeLine.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      moved = false;
+      startY = e.clientY;
+      startTop = appEdgeLine.getBoundingClientRect().top;
+      appEdgeLine.setPointerCapture(e.pointerId);
+    });
+
+    appEdgeLine.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dy = e.clientY - startY;
+      if (Math.abs(dy) > 6) moved = true;
+      if (moved) {
+        const nextTop = Math.max(20, Math.min(window.innerHeight - 100, startTop + dy));
+        appEdgeLine.style.top = nextTop + "px";
+        miniPanel.style.top = Math.max(16, Math.min(window.innerHeight - 360, nextTop - 40)) + "px";
+      }
+    });
+
+    appEdgeLine.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) {
+        miniPanel.classList.toggle("open");
+      }
+    });
+
+    closeMiniBtn.addEventListener("click", () => {
+      miniPanel.classList.remove("open");
+    });
+
+    function renderPresets() {
+      presetGrid.innerHTML = "";
+      PRESETS.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.className = "p-btn" + (p.id === selectedPreset.id ? " active" : "");
+        btn.innerHTML = `<span class="en">${p.en}</span><span class="my">${p.my}</span>`;
+        btn.onclick = () => {
+          selectedPreset = p;
+          renderPresets();
+        };
+        presetGrid.appendChild(btn);
+      });
+    }
+
+    async function ensureMic() {
+      const ctx = getAudioCtx();
+      if (ctx.state === "suspended") await ctx.resume();
+      if (!micStream) {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      }
+    }
+
+    function setState(mode, msg) {
+      statusMsg.textContent = msg;
+      recBtn.classList.remove("recording", "playing");
+      appEdgeLine.classList.remove("recording", "playing");
+
+      if (mode === "recording") {
+        recBtn.classList.add("recording");
+        appEdgeLine.classList.add("recording");
+        recBtn.textContent = "⏹ ရပ်ပြီး ပြန်ဖွင့်မည်";
+        recBtn.disabled = false;
+      } else if (mode === "playing") {
+        recBtn.classList.add("playing");
+        appEdgeLine.classList.add("playing");
+        recBtn.textContent = "🔊 Speaker မှ ဖွင့်နေသည်...";
+        recBtn.disabled = true;
+      } else {
+        recBtn.textContent = "🎤 10s စဖမ်းမည်";
+        recBtn.disabled = false;
+        timerNum.textContent = "10.0s";
+      }
+    }
+
+    async function playAndAutoDelete(blob) {
+      if (!blob || blob.size === 0) {
+        setState("ready", "အသံမရှိပါ (Ready)");
+        return;
+      }
+      isPlaying = true;
+      setState("playing", `🔊 ${selectedPreset.my} ဖြင့် ဖွင့်နေသည်...`);
+
+      try {
+        const ctx = getAudioCtx();
+        const arrayBuffer = await blob.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.playbackRate.value = selectedPreset.rate;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = selectedPreset.filterType;
+        filter.frequency.value = selectedPreset.freq;
+        filter.gain.value = selectedPreset.gain;
+
+        let lastNode = filter;
+        sour
