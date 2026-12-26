@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>VoxMod Pro — 10s Voice Changer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #181c38 0%, #090b16 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.15);
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .header h1 {
+      font-size: 1.3rem;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #ec4899);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    .status-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .status-text {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+    .timer {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .main-btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+      box-shadow: 0 4px 18px rgba(139, 92, 246, 0.45);
+      transition: transform 0.1s, opacity 0.2s;
+      margin-bottom: 14px;
+    }
+    .main-btn:active { transform: scale(0.98); }
+    .main-btn.recording {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      box-shadow: 0 4px 18px rgba(239, 68, 68, 0.5);
+    }
+    .main-btn.playing {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.5);
+    }
+    .section-title {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .preset-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 10px 8px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .preset-btn .en { display: block; font-size: 0.85rem; font-weight: 700; }
+    .preset-btn .my { display: block; font-size: 0.72rem; color: #94a3b8; margin-top: 2px; }
+    .preset-btn.active {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+    .preset-btn.active .my { color: #e0f2fe; }
+    .tip {
+      font-size: 0.73rem;
+      color: #cbd5e1;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>🎮 VoxMod Pro</h1>
+      <p>10s Capture → Speaker Auto-Play → Auto-Delete</p>
+    </div>
+
+    <div class="status-box">
+      <div id="statusText" class="status-text">အသင့်ဖြစ်ပါပြီ (Ready)</div>
+      <div id="timerText" class="timer">10.0s</div>
+    </div>
+
+    <button id="actionBtn" class="main-btn">🎤 10s စဖမ်းမည် (Tap to Talk)</button>
+
+    <div class="section-title">အသံအမျိုးအစား ရွေးချယ်ရန် (Voice Presets)</div>
+    <div id="presetGrid" class="presets"></div>
+
+    <div class="tip">
+      ⚠️ <b>အသုံးပြုနည်း:</b> Speaker ကနေ အသံထွက်ပြီး Game 🎤 က ဖမ်းနိုင်ဖို့ နားကြပ်ဖြုတ်ထားပါ။ 10s ပြည့်တာနဲ့ အလိုအလျောက် ပြန်ဖွင့်ပြီး ဖျက်ပစ်ပါမည်။
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = [
+      { id: "normal",  en: "Original", my: "မူလအသံ",          rate: 1.00, filterType: "peaking",  freq: 1000, gain: 0,  vol: 1.0 },
+      { id: "child",   en: "Child",    my: "ကလေးအသံ",         rate: 1.42, filterType: "highshelf", freq: 1800, gain: 5,  vol: 1.0 },
+      { id: "girl",    en: "Girl",     my: "မိန်းကလေးအသံ",    rate: 1.24, filterType: "highshelf", freq: 1600, gain: 4,  vol: 1.0 },
+      { id: "sweet",   en: "Sweet",    my: "ချွဲနွဲ့သံ",        rate: 1.18, filterType: "peaking",   freq: 2200, gain: 5,  vol: 0.95 },
+      { id: "woman",   en: "Woman",    my: "မိန်းမအသံ",        rate: 1.12, filterType: "peaking",   freq: 1400, gain: 3,  vol: 1.0 },
+      { id: "man",     en: "Man",      my: "ယောက်ျားအသံ",      rate: 0.86, filterType: "lowshelf",  freq: 280,  gain: 5,  vol: 1.0 },
+      { id: "elder",   en: "Elder",    my: "လူကြီးအသံ",        rate: 0.78, filterType: "lowshelf",  freq: 220,  gain: 6,  vol: 1.0 },
+      { id: "serious", en: "Serious",  my: "တည်တည်တံ့တံ့",     rate: 0.92, filterType: "lowshelf",  freq: 300,  gain: 4,  vol: 1.0 }
+    ];
+
+    let selectedPreset = PRESETS[0];
+    let audioCtx = null;
+    let micStream = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let timerInterval = null;
+    let isRecording = false;
+    let isPlaying = false;
+    let timeLeft = 10.0;
+
+    const statusText = document.getElementById("statusText");
+    const timerText = document.getElementById("timerText");
+    const actionBtn = document.getElementById("actionBtn");
+    const presetGrid = document.getElementById("presetGrid");
+
+    function renderPresets() {
+      presetGrid.innerHTML = "";
+      PRESETS.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.className = "preset-btn" + (p.id === selectedPreset.id ? " active" : "");
+        btn.innerHTML = `<span class="en">${p.en}</span><span class="my">${p.my}</span>`;
+        btn.onclick = () => {
+          selectedPreset = p;
+          renderPresets();
+        };
+        presetGrid.appendChild(btn);
+      });
+    }
+
+    async function ensureMic() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+      if (!micStream) {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+      }
+    }
+
+    function setUIState(mode, msg) {
+      statusText.textContent = msg;
+      actionBtn.classList.remove("recording", "playing");
+      if (mode === "recording") {
+        actionBtn.classList.add("recording");
+        actionBtn.textContent = "⏹ ရပ်ပြီး ချက်ချင်းပြန်ဖွင့်မည်";
+        actionBtn.disabled = false;
+      } else if (mode === "playing") {
+        actionBtn.classList.add("playing");
+        actionBtn.textContent = "🔊 Speaker ကနေ ဖွင့်နေသည်...";
+        actionBtn.disabled = true;
+      } else {
+        actionBtn.textContent = "🎤 10s စဖမ်းမည် (Tap to Talk)";
+        actionBtn.disabled = false;
+        timerText.textContent = "10.0s";
+      }
+    }
+
+    async function playAndAutoDelete(blob) {
+      if (!blob || blob.size === 0) {
+        setUIState("ready", "အသံမရှိပါ (Ready)");
+        return;
+      }
+      isPlaying = true;
+      setUIState("playing", `🔊 ${selectedPreset.my} ဖြင့် ဖွင့်နေသည်...`);
+
+      try {
+        const arrayBuffer = await blob.arrayBuffer();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+        const source = audioCtx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.playbackRate.value = selectedPreset.rate;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = selectedPreset.filterType;
+        filter.frequency.value = selectedPreset.freq;
+        filter.gain.value = selectedPreset.gain;
+
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.value = selectedPreset.vol;
+
+        source.connect(filter);
+        filter.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        source.onended = () => {
+          source.disconnect();
+          filter.disconnect();
+          gainNode.disconnect();
+          audioChunks = [];
+          isPlaying = false;
+          setUIState("ready", "ဖျက်ပြီးပါပြီ (Deleted & Ready)");
+        };
+
+        source.start(0);
+      } catch (err) {
+        console.error(err);
+        audioChunks = [];
+        isPlaying = false;
+        setUIState("ready", "အသံဖွင့်ရာတွင် အမှားရှိပါသည်");
+      }
+    }
+
+    function stopRecording() {
+      clearInterval(timerInterval);
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+    }
+
+    async function startRecording() {
+      try {
+        await ensureMic();
+      } catch (e) {
+        setUIState("ready", "Microphone ခွင့်ပြုချက် လိုအပ်ပါသည်");
+        return;
+      }
+
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(micStream);
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        audioChunks = [];
+        playAndAutoDelete(blob);
+      };
+
+      isRecording = true;
+      timeLeft = 10.0;
+      timerText.textContent = "10.0s";
+      setUIState("recording", "အသံဖမ်းနေသည် (Recording...)");
+      mediaRecorder.start();
+
+      timerInterval = setInterval(() => {
+        timeLeft -= 0.1;
+        if (timeLeft <= 0) {
+          timerText.textContent = "0.0s";
+          stopRecording();
+        } else {
+          timerText.textContent = timeLeft.toFixed(1) + "s";
+        }
+      }, 100);
+    }
+
+    actionBtn.addEventListener("click", () => {
+      if (isPlaying) return;
+      if (isRecording) {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    });
+
+    renderPresets();
+  </script>
+</body>
+</html>
